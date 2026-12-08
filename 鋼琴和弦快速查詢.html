@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="鋼琴和弦" />
+  <title>鋼琴和弦快速查詢</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181c23;
+      --border: #282e3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --root: #ef4444;
+      --root-dark: #b91c1c;
+      --tone: #3b82f6;
+      --tone-dark: #1d4ed8;
+      --accent: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(165px + env(safe-area-inset-bottom));
+    }
+
+    /* 頂部標題與搜尋欄 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .chord-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .chord-notes-badge {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(245, 158, 11, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .search-box {
+      width: 100%;
+      background: #1f242d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-box:focus {
+      border-color: var(--accent);
+    }
+
+    .search-box::placeholder {
+      color: #6b7280;
+    }
+
+    /* 主列表區 */
+    main {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .inv-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .inv-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .play-btn {
+      background: #262d3a;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .play-btn:active {
+      transform: scale(0.96);
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+
+    /* 鋼琴鍵盤繪製 */
+    .piano-wrap {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #090a0d;
+      padding: 4px;
+      border: 1px solid #2d3340;
+    }
+
+    svg.piano {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .key-white {
+      fill: #f9fafb;
+      stroke: #9ca3af;
+      stroke-width: 1;
+      cursor: pointer;
+      transition: fill 0.08s ease;
+    }
+    .key-white:active { fill: #e5e7eb; }
+    .key-white.active-root { fill: var(--root); stroke: var(--root-dark); }
+    .key-white.active-tone { fill: var(--tone); stroke: var(--tone-dark); }
+
+    .key-black {
+      fill: #18181b;
+      stroke: #09090b;
+      stroke-width: 1;
+      cursor: pointer;
+      transition: fill 0.08s ease;
+    }
+    .key-black:active { fill: #3f3f46; }
+    .key-black.active-root { fill: var(--root); stroke: #fca5a5; stroke-width: 1.2; }
+    .key-black.active-tone { fill: var(--tone); stroke: #93c5fd; stroke-width: 1.2; }
+
+    .key-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-anchor: middle;
+      pointer-events: none;
+      fill: #ffffff;
+    }
+
+    .key-label-black {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-anchor: middle;
+      pointer-events: none;
+      fill: #ffffff;
+    }
+
+    /* 底部固定控制列（已抬高避開 iPhone 底部橫條） */
+    .bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 30;
+      padding: 0 12px;
+    }
+
+    .dock-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      background: rgba(24, 28, 35, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid #323946;
+      border-radius: 18px;
+      padding: 10px 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scroll-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scroll-row::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      background: #232934;
+      color: #d1d5db;
+      border: 1px solid #323a48;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .chip.selected {
+      background: var(--text);
+      color: #0f1115;
+      border-color: var(--text);
+    }
+
+    .chip.type-chip.selected {
+      background: var(--accent);
+      color: #111827;
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="chord-title" id="headerChordName">C Major</div>
+    <div class="chord-notes-badge" id="headerNotes">C - E - G</div>
+  </div>
+  <input type="text" id="searchInput" class="search-box" placeholder="快速搜尋和弦（例如：F#m7, Bbmaj7, G7, Dsus4）" autocomplete="off" autocorrect="off" autocapitalize="off" />
+</header>
+
+<main>
+  <div class="legend">
+    <span><i class="dot" style="background: var(--root);"></i> 根音 (Root)</span>
+    <span><i class="dot" style="background: var(--tone);"></i> 組成音 (Chord Tones)</span>
+    <span style="margin-left:auto;">點擊琴鍵可單音試聽</span>
+  </div>
+  <div id="cardsContainer" style="display:flex; flex-direction:column; gap:16px;"></div>
+</main>
+
+<div class="bottom-dock">
+  <div class="dock-inner">
+    <div class="scroll-row" id="rootRow"></div>
+    <div class="scroll-row" id="typeRow"></div>
+  </div>
+</div>
+
+<script>
+  // 12 平均律音名定義
+  const NOTES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const ROOTS = [
+    { label: "C", value: 0, display: "C" },
+    { label: "C# / Db", value: 1, display: "C#" },
+    { label: "D", value: 2, display: "D" },
+    { label: "Eb", value: 3, display: "Eb" },
+    { label: "E", value: 4, display: "E" },
+    { label: "F", value: 5, display: "F" },
+    { label: "F# / Gb", value: 6, display: "F#" },
+    { label: "G", value: 7, display: "G" },
+    { label: "Ab", value: 8, display: "Ab" },
+    { label: "A", value: 9, display: "A" },
+    { label: "Bb", value: 10, display: "Bb" },
+    { label: "B", value: 11, display: "B" }
+  ];
+
+  // 降記號顯示對照（對鋼琴手讀譜更友善）
+  const FLAT_MAP = { 1: "Db", 3: "Eb", 6: "Gb", 8: "Ab", 10: "Bb" };
+  const USE_FLATS_ROOTS = new Set([1, 3, 5, 8, 10]); // Db, Eb, F, Ab, Bb 慣用降記號
+
+  const CHORD_TYPES = [
+    { id: "maj", label: "Major", suffix: "", intervals: [0, 4, 7] },
+    { id: "min", label: "Minor", suffix: "m", intervals: [0, 3, 7] },
+    { id: "7", label: "7", suffix: "7", intervals: [0, 4, 7, 10] },
+    { id: "maj7", label: "maj7", suffix: "maj7", intervals: [0, 4, 7, 11] },
+    { id: "m7", label: "m7", suffix: "m7", intervals: [0, 3, 7, 10] },
+    { id: "sus2", label: "sus2", suffix: "sus2", intervals: [0, 2, 7] },
+    { id: "sus4", label: "sus4", suffix: "sus4", intervals: [0, 5, 7] },
+    { id: "dim", label: "dim", suffix: "dim", intervals: [0, 3, 6] },
+    { id: "aug", label: "aug", suffix: "aug", intervals: [0, 4, 8] },
+    { id: "m7b5", label: "m7b5", suffix: "m7b5", intervals: [0, 3, 6, 10] },
+    { id: "9", label: "9", suffix: "9", intervals: [0, 4, 7, 10, 14] }
+  ];
+
+  let selectedRoot = 0;
+  let selectedType = CHORD_TYPES[0];
+
+  // Web Audio API 柔和電鋼琴音色
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function playNote(midi, delay = 0, duration = 1.3) {
+    try {
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime + delay;
+      const freq = midiToFreq(midi);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "triangle";
+      osc2.type = "sine";
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now); // 八度泛音增加鋼琴顆粒感
+
+      const subGain = ctx.createGain();
+      subGain.gain.setValueAtTime(0.18, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc1.connect(gain);
+      osc2.connect(subGain);
+      subGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + duration + 0.05);
+      osc2.stop(now + duration + 0.05);
+    } catch (err) {
+      console.warn("Audio playback blocked:", err);
+    }
+  }
+
+  function playChord(midiNotes) {
+    midiNotes.forEach((m, idx) => {
+      playNote(m, idx * 0.035, 1.5); // 極短琶音模擬真實鋼琴下鍵層次
+    });
+  }
+
+  function formatNoteName(pitchClass, preferFlats) {
+    if (preferFlats && FLAT_MAP[pitchClass]) return FLAT_MAP[pitchClass];
+    return NOTES_SHARP[pitchClass];
+  }
+
+  // 計算各轉位的 MIDI 音高（以 C4 = 60 為基準，兩個八度範圍 C4..B5 = 60..83）
+  function buildInversions(rootVal, intervals) {
+    const baseMidi = 60 + rootVal;
+    const rootPos = intervals.map(iv => baseMidi + iv);
+
+    // 若原位最高音超過 B5 (83)，整體降一個八度以便在雙八度鍵盤完整顯示
+    const normalizeRange = (notes) => {
+      let arr = [...notes];
+      while (Math.max(...arr) > 83) {
+        arr = arr.map(n => n - 12);
+      }
+      while (Math.min(...arr) < 60) {
+        arr = arr.map(n => n + 12);
+      }
+      return arr;
+    };
+
+    const inversions = [];
+    const invNames = [
+      "原位 (Root Position)",
+      "第一轉位 (1st Inversion)",
+      "第二轉位 (2nd Inversion)",
+      "第三轉位 (3rd Inversion)"
+    ];
+
+    let current = [...rootPos];
+    const maxInv = Math.min(intervals.length, 4);
+
+    for (let i = 0; i < maxInv; i++) {
+      const fitted = normalizeRange(current);
+      inversions.push({
+        title: invNames[i],
+        notes: fitted
+      });
+      // 將最低音移高八度產生下一個轉位
+      const lowest = current.shift();
+      current.push(lowest + 12);
+    }
+    return inversions;
+  }
+
+  // 繪製雙八度 SVG 鋼琴鍵盤 (C4=60 到 B5=83，共 14 個白鍵)
+  function createPianoSVG(activeNotes, rootPitchClass, preferFlats) {
+    const startMidi = 60; // C4
+    const endMidi = 83;   // B5
+    const whitePitchClasses = new Set([0, 2, 4, 5, 7, 9, 11]);
+    const activeSet = new Set(activeNotes);
+
+    const whiteW = 36;
+    const whiteH = 136;
+    const blackW = 22;
+    const blackH = 84;
+    const totalWidth = 14 * whiteW;
+
+    let whiteKeysSVG = "";
+    let blackKeysSVG = "";
+    let labelsSVG = "";
+
+    let whiteIndex = 0;
+    const whiteXMap = {};
+
+    for (let m = startMidi; m <= endMidi; m++) {
+      const pc = m % 12;
+      if (whitePitchClasses.has(pc)) {
+        const x = whiteIndex * whiteW;
+        whiteXMap[m] = x;
+        const isActive = activeSet.has(m);
+        const isRoot = isActive && (pc === rootPitchClass);
+        const cls = isActive ? (isRoot ? "key-white active-root" : "key-white active-tone") : "key-white";
+
+        whiteKeysSVG += `<rect class="${cls}" x="${x}" y="0" width="${whiteW}" height="${whiteH}" rx="0" ry="4" data-midi="${m}" />`;
+
+        if (isActive) {
+          const noteText = formatNoteName(pc, preferFlats);
+          labelsSVG += `<text class="key-label" x="${x + whiteW / 2}" y="${whiteH - 12}">${noteText}</text>`;
+        }
+        whiteIndex++;
+      }
+    }
+
+    // 黑鍵定位
+    const blackOffsets = { 1: -0.32, 3: -0.28, 6: -0.34, 8: -0.30, 10: -0.26 };
+    for (let m = startMidi; m <= endMidi; m++) {
+      const pc = m % 12;
+      if (!whitePitchClasses.has(pc)) {
+        const prevWhiteX = whiteXMap[m - 1];
+        const x = prevWhiteX + whiteW + (blackOffsets[pc] * whiteW);
+        const isActive = activeSet.has(m);
+        const isRoot = isActive && (pc === rootPitchClass);
+        const cls = isActive ? (isRoot ? "key-black active-root" : "key-black active-tone") : "key-black";
+
+        blackKeysSVG += `<rect class="${cls}" x="${x}" y="0" width="${blackW}" height="${blackH}" rx="2" ry="3" data-midi="${m}" />`;
+
+        if (isActive) {
+          const noteText = formatNoteName(pc, preferFlats);
+          labelsSVG += `<text class="key-label-black" x="${x + blackW / 2}" y="${blackH - 10}">${noteText}</text>`;
+        }
+      }
+    }
+
+    return `<svg class="piano" viewBox="0 0 ${totalWidth} ${whiteH}" xmlns="http://www.w3.org/2000/svg">
+      ${whiteKeysSVG}
+      ${blackKeysSVG}
+      ${labelsSVG}
+    </svg>`;
+  }
+
+  function render() {
+    const preferFlats = USE_FLATS_ROOTS.has(selectedRoot);
+    const rootDisplay = formatNoteName(selectedRoot, preferFlats);
+    const fullChordName = `${rootDisplay}${selectedType.suffix}`;
+
+    document.getElementById("headerChordName").textContent =
+      selectedType.id === "maj" ? `${rootDisplay} Major` : fullChordName;
+
+    const noteNames = selectedType.intervals.map(iv => formatNoteName((selectedRoot + iv) % 12, preferFlats));
+    document.getElementById("headerNotes").textContent = noteNames.join(" - ");
+
+    const inversions = buildInversions(selectedRoot, selectedType.intervals);
+    const container = document.getElementById("cardsContainer");
+    container.innerHTML = "";
+
+    inversions.forEach((inv) => {
+      const invNotesText = inv.notes.map(m => formatNoteName(m % 12, preferFlats)).join(" · ");
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <div class="inv-title">${inv.title}</div>
+            <div class="inv-sub">音高排列：${invNotesText}</div>
+          </div>
+          <button class="play-btn" type="button">▶ 試聽和弦</button>
+        </div>
+        <div class="piano-wrap">
+          ${createPianoSVG(inv.notes, selectedRoot, preferFlats)}
+        </div>
+      `;
+
+      card.querySelector(".play-btn").addEventListener("click", () => {
+        playChord(inv.notes);
+      });
+
+      card.querySelectorAll("[data-midi]").forEach(keyEl => {
+        keyEl.addEventListener("click", () => {
+          const midi = parseInt(keyEl.getAttribute("data-midi"), 10);
+          playNote(midi, 0, 0.9);
+        });
+      });
+
+      container.appendChild(card);
+    });
+
+    // 更新底部按鈕選中狀態並自動捲動至視野內
+    document.querySelectorAll("#rootRow .chip").forEach(btn => {
+      const isSelected = parseInt(btn.dataset.val, 10) === selectedRoot;
+      btn.classList.toggle("selected", isSelected);
+      if (isSelected) {
+        btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+    });
+    document.querySelectorAll("#typeRow .chip").forEach(btn => {
+      const isSelected = btn.dataset.id === selectedType.id;
+      btn.classList.toggle("selected", isSelected);
+      if (isSelected) {
+        btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+    });
+  }
+
+  function initControls() {
+    const rootRow = document.getElementById("rootRow");
+    ROOTS.forEach(r => {
+      const btn = document.createElement("button");
+      btn.className = "chip";
+      btn.textContent = r.display;
+      btn.dataset.val = r.value;
+      btn.addEventListener("click", () => {
+        selectedRoot = r.value;
+        render();
+      });
+      rootRow.appendChild(btn);
+    });
+
+    const typeRow = document.getElementById("typeRow");
+    CHORD_TYPES.forEach(t => {
+      const btn = document.createElement("button");
+      btn.className = "chip type-chip";
+      btn.textContent = t.label;
+      btn.dataset.id = t.id;
+      btn.addEventListener("click", () => {
+        selectedType = t;
+        render();
+      });
+      typeRow.appendChild(btn);
+    });
+
+    // 智慧搜尋解析（支援 C#m7, Bbmaj7, Fdim 等輸入）
+    const searchInput = document.getElementById("searchInput");
+    searchInput.addEventListener("input", (e) => {
+      const raw = e.target.value.trim();
+      if (!raw) return;
+
+      const match = raw.match(/^([A-Ga-g])([#b♯♭]?)(.*)$/);
+      if (!match) return;
+
+      const letter = match[1].toUpperCase();
+      const accidental = match[2];
+      let suffix = match[3].trim().toLowerCase();
+
+      const baseMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      let rootVal = baseMap[letter];
+      if (accidental === "#" || accidental === "♯") rootVal = (rootVal + 1) % 12;
+      if (accidental === "b" || accidental === "♭") rootVal = (rootVal + 11) % 12;
+
+      // 屬性別名對應
+      const aliasMap = {
+        "": "maj", "maj": "maj", "major": "maj",
+        "m": "min", "min": "min", "minor": "min", "-": "min",
+        "7": "7", "dom7": "7",
+        "maj7": "maj7", "m7": "m7", "min7": "m7",
+        "sus2": "sus2", "sus4": "sus4", "sus": "sus4",
+        "dim": "dim", "aug": "aug", "+": "aug",
+        "m7b5": "m7b5", "ø": "m7b5",
+        "9": "9"
+      };
+
+      const matchedTypeId = aliasMap[suffix];
+      if (matchedTypeId) {
+        selectedRoot = rootVal;
+        selectedType = CHORD_TYPES.find(t => t.id === matchedTypeId);
+        render();
+      }
+    });
+  }
+
+  initControls();
+  render();
+</script>
+</body>
+</html>
